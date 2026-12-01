@@ -1,0 +1,74 @@
+resources:
+  jobs:
+    tp_integrador_pipeline:
+      name: tp-integrador-pipeline
+      tasks:
+        - task_key: ingesta_bronze
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            notebook_path: ../src/02_ingesta_bronze_ads.ipynb
+            source: WORKSPACE
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+        - task_key: silver_dimensiones
+          depends_on:
+            - task_key: ingesta_bronze
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            notebook_path: ../src/03_silver_dimensiones.ipynb
+            source: WORKSPACE
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+        - task_key: silver_eventos
+          depends_on:
+            - task_key: silver_dimensiones
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            notebook_path: ../src/04_silver_eventos.ipynb
+            source: WORKSPACE
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+        - task_key: gold_preguntas_1_5
+          depends_on:
+            - task_key: silver_eventos
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            notebook_path: ../src/05_gold_preguntas_1_5.ipynb
+            source: WORKSPACE
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+        - task_key: gold_preguntas_6_8
+          depends_on:
+            - task_key: gold_preguntas_1_5
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            notebook_path: ../src/06_gold_preguntas_6_8.ipynb
+            source: WORKSPACE
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+        - task_key: controles_calidad
+          depends_on:
+            - task_key: gold_preguntas_6_8
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            notebook_path: ../src/07_controles.ipynb
+            source: WORKSPACE
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+      email_notifications: {}
+      max_concurrent_runs: 1
+      parent_path: /Workspace/Users/aguschaud@gmail.com
+      queue:
+        enabled: true
+      schedule:
+        pause_status: UNPAUSED
+        quartz_cron_expression: 0 0 6 * * ?
+        timezone_id: UTC
+      timeout_seconds: 0
+      webhook_notifications: {}

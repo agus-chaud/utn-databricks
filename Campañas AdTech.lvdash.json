@@ -1,0 +1,1909 @@
+{
+  "datasets": [
+    {
+      "name": "kpis_globales",
+      "displayName": "KPIs globales",
+      "queryLines": [
+        "SELECT (SELECT SUM(gasto_real_usd) FROM dev.gold_ads.q2_presupuesto_usado_por_campana) AS gasto_total_usd, (SELECT SUM(value_usd) FROM dev.gold_ads.conversions_atribuidas) AS ingresos_total_usd, (SELECT COUNT(*) FROM dev.silver_ads.impressions) AS impresiones, (SELECT COUNT(*) FROM dev.gold_ads.clicks_atribuidos) AS clics, (SELECT COUNT(*) FROM dev.gold_ads.conversions_atribuidas) AS conversiones, (SELECT COUNT(*) FROM dev.gold_ads.clicks_atribuidos) / (SELECT COUNT(*) FROM dev.silver_ads.impressions) AS ctr_global, (SELECT COUNT(*) FROM dev.gold_ads.conversions_atribuidas) / (SELECT COUNT(*) FROM dev.gold_ads.clicks_atribuidos) AS cvr_global, (SELECT SUM(value_usd) FROM dev.gold_ads.conversions_atribuidas) / (SELECT SUM(gasto_real_usd) FROM dev.gold_ads.q2_presupuesto_usado_por_campana) AS roas_global"
+      ]
+    },
+    {
+      "name": "q1_presupuesto",
+      "displayName": "Q1 Presupuesto por industria y canal",
+      "queryLines": [
+        "SELECT industria, canal, presupuesto_diario_total_usd, pct_del_presupuesto_total FROM dev.gold_ads.q1_presupuesto_por_industria_canal"
+      ]
+    },
+    {
+      "name": "q2_campanas",
+      "displayName": "Q2 Presupuesto usado por campaña",
+      "queryLines": [
+        "SELECT CONCAT(campaign_name, ' (', CAST(campaign_id AS STRING), ')') AS campana, canal, gasto_real_usd, pct_gastado FROM dev.gold_ads.q2_presupuesto_usado_por_campana"
+      ]
+    },
+    {
+      "name": "q3_ctr",
+      "displayName": "Q3 CTR por canal",
+      "queryLines": [
+        "SELECT canal, ctr_pct FROM dev.gold_ads.q3_ctr_por_canal"
+      ]
+    },
+    {
+      "name": "q4_cpa",
+      "displayName": "Q4 CPA por canal",
+      "queryLines": [
+        "SELECT canal, cpa_usd FROM dev.gold_ads.q4_cpa_por_canal"
+      ]
+    },
+    {
+      "name": "q5_embudo",
+      "displayName": "Q5 Embudo por canal",
+      "queryLines": [
+        "SELECT canal, 'Impresión → clic' AS etapa, tasa_impresion_a_clic_pct AS tasa_pct FROM dev.gold_ads.q5_embudo_por_canal\n",
+        "UNION ALL SELECT canal, 'Clic → conversión' AS etapa, tasa_clic_a_conversion_pct AS tasa_pct FROM dev.gold_ads.q5_embudo_por_canal"
+      ]
+    },
+    {
+      "name": "q6_roas",
+      "displayName": "Q6 ROAS por industria",
+      "queryLines": [
+        "SELECT industria, roas, roas_global, brecha_vs_global FROM dev.gold_ads.q6_roas_por_industria"
+      ]
+    },
+    {
+      "name": "q7_campanas",
+      "displayName": "Q7 Campañas sin conversiones",
+      "queryLines": [
+        "SELECT CONCAT(campaign_name, ' (', CAST(campaign_id AS STRING), ')') AS campana, canal, industria, gasto_real_usd, impresiones, clics FROM dev.gold_ads.q7_campanas_sin_conversiones"
+      ]
+    },
+    {
+      "name": "q7_resumen",
+      "displayName": "Q7 Resumen gasto sin retorno",
+      "queryLines": [
+        "SELECT COUNT(*) AS campanas_sin_conversiones, SUM(gasto_real_usd) AS gasto_sin_retorno_usd, SUM(gasto_real_usd) / (SELECT SUM(gasto_real_usd) FROM dev.gold_ads.q2_presupuesto_usado_por_campana) AS pct_gasto_sin_retorno FROM dev.gold_ads.q7_campanas_sin_conversiones"
+      ]
+    },
+    {
+      "name": "q8_paises",
+      "displayName": "Q8 Países mejor conversión",
+      "queryLines": [
+        "SELECT pais, impresiones, clics, conversiones, tasa_conversion_pct, gasto_total_usd, ingresos_usd, cpa_usd, ranking_conversion, ranking_cpa_mas_barato FROM dev.gold_ads.q8_paises_mejor_conversion"
+      ]
+    },
+    {
+      "name": "impresiones_diarias",
+      "displayName": "Impresiones diarias (octubre 2026)",
+      "queryLines": [
+        "SELECT event_ts, country AS pais FROM dev.silver_ads.impressions WHERE event_ts >= TIMESTAMP'2026-10-01 00:00:00' AND event_ts < TIMESTAMP'2026-10-31 00:00:00'"
+      ]
+    },
+    {
+      "name": "q8_cpa_top",
+      "displayName": "Q8 CPA top 10 países",
+      "queryLines": [
+        "SELECT\n",
+        "  pais,\n",
+        "  cpa_usd,\n",
+        "  conversiones\n",
+        "FROM\n",
+        "  dev.gold_ads.q8_paises_mejor_conversion\n",
+        "WHERE\n",
+        "  cpa_usd IS NOT NULL\n",
+        "ORDER BY\n",
+        "  cpa_usd ASC\n",
+        "LIMIT 10"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "preguntas_1_5",
+      "displayName": "Preguntas 1 a 5",
+      "layout": [
+        {
+          "widget": {
+            "name": "kpi_gasto",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis_globales",
+                  "fields": [
+                    {
+                      "name": "sum(gasto_total_usd)",
+                      "expression": "SUM(`gasto_total_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Gasto total",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(gasto_total_usd)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "style": {
+                    "fontSize": 22
+                  },
+                  "displayName": "Gasto total"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_ingresos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis_globales",
+                  "fields": [
+                    {
+                      "name": "sum(ingresos_total_usd)",
+                      "expression": "SUM(`ingresos_total_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ingresos totales",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(ingresos_total_usd)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "style": {
+                    "fontSize": 22
+                  },
+                  "displayName": "Ingresos totales"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_ctr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis_globales",
+                  "fields": [
+                    {
+                      "name": "sum(ctr_global)",
+                      "expression": "SUM(`ctr_global`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "CTR global",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(ctr_global)",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "style": {
+                    "fontSize": 22
+                  },
+                  "displayName": "CTR global"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_cvr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis_globales",
+                  "fields": [
+                    {
+                      "name": "sum(cvr_global)",
+                      "expression": "SUM(`cvr_global`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "CVR global",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(cvr_global)",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "style": {
+                    "fontSize": 22
+                  },
+                  "displayName": "CVR global"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_roas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis_globales",
+                  "fields": [
+                    {
+                      "name": "sum(roas_global)",
+                      "expression": "SUM(`roas_global`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "ROAS global",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(roas_global)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "style": {
+                    "fontSize": 22
+                  },
+                  "displayName": "ROAS global"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "embudo_canal",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q5_embudo",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    },
+                    {
+                      "name": "etapa",
+                      "expression": "`etapa`"
+                    },
+                    {
+                      "name": "tasa",
+                      "expression": "AVG(`tasa_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P5 · Embudo por canal: tasa impresión → clic vs. clic → conversión (%)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "canal",
+                  "displayName": "Canal",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "tasa",
+                  "displayName": "Tasa (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "etapa",
+                  "displayName": "Etapa del embudo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "presupuesto_industria",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q1_presupuesto",
+                  "fields": [
+                    {
+                      "name": "industria",
+                      "expression": "`industria`"
+                    },
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    },
+                    {
+                      "name": "presupuesto",
+                      "expression": "SUM(`presupuesto_diario_total_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P1 · Presupuesto diario por industria, apilado por canal",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "industria",
+                  "displayName": "Industria",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "presupuesto"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "presupuesto",
+                  "displayName": "Presupuesto diario",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "canal",
+                  "displayName": "Canal",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "stack"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "ctr_canal",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "q3_ctr",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    },
+                    {
+                      "name": "avg(ctr_pct)",
+                      "expression": "AVG(`ctr_pct`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "AVG(`ctr_pct`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "P3 · CTR por canal (%)",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "annotations": [
+                {
+                  "encodings": {
+                    "label": {
+                      "value": "CTR global (1,99%)"
+                    },
+                    "y": {
+                      "dataValue": "1.99",
+                      "dataType": "DOUBLE"
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "canal",
+                  "displayName": "Canal",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "avg(ctr_pct)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(ctr_pct)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "CTR (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "cpa_canal",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "q4_cpa",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    },
+                    {
+                      "name": "avg(cpa_usd)",
+                      "expression": "AVG(`cpa_usd`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "AVG(`cpa_usd`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "P4 · Costo por conversión (CPA) por canal",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "annotations": [
+                {
+                  "encodings": {
+                    "label": {
+                      "value": "CPA global ($25,69)"
+                    },
+                    "y": {
+                      "dataValue": "25.69",
+                      "dataType": "DOUBLE"
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "canal",
+                  "displayName": "Canal",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure",
+                      "measure": {
+                        "fieldName": "avg(cpa_usd)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(cpa_usd)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "CPA",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 9,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "top_pct_gastado",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q2_campanas",
+                  "fields": [
+                    {
+                      "name": "campana",
+                      "expression": "`campana`"
+                    },
+                    {
+                      "name": "pct_gastado",
+                      "expression": "AVG(`pct_gastado`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P2 · Top 10 campañas por % de presupuesto gastado",
+                "showTitle": true
+              },
+              "encodings": {
+                "y": {
+                  "fieldName": "campana",
+                  "displayName": "Campaña",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "pct_gastado"
+                      }
+                    }
+                  }
+                },
+                "x": {
+                  "fieldName": "pct_gastado",
+                  "displayName": "% del presupuesto gastado",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "impresiones_dia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "impresiones_diarias",
+                  "fields": [
+                    {
+                      "name": "daily(event_ts)",
+                      "expression": "DATE_TRUNC(\"DAY\", `event_ts`)"
+                    },
+                    {
+                      "name": "count(*)",
+                      "expression": "COUNT(`*`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Impresiones por día · octubre 2026",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(event_ts)",
+                  "displayName": "Día",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "count(*)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "displayName": "Impresiones",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 16,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "preguntas_6_8",
+      "displayName": "Preguntas 6 a 8",
+      "layout": [
+        {
+          "widget": {
+            "name": "kpi_campanas_sin_conv",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q7_resumen",
+                  "fields": [
+                    {
+                      "name": "campanas_sin_conversiones",
+                      "expression": "SUM(`campanas_sin_conversiones`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Campañas sin conversiones",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "campanas_sin_conversiones",
+                  "displayName": "Campañas sin conversiones",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_gasto_sin_retorno",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q7_resumen",
+                  "fields": [
+                    {
+                      "name": "gasto_sin_retorno_usd",
+                      "expression": "SUM(`gasto_sin_retorno_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Gasto sin retorno",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "gasto_sin_retorno_usd",
+                  "displayName": "Gasto sin retorno",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_pct_quemado",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q7_resumen",
+                  "fields": [
+                    {
+                      "name": "pct_gasto_sin_retorno",
+                      "expression": "SUM(`pct_gasto_sin_retorno`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "% del gasto sin retorno",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "pct_gasto_sin_retorno",
+                  "displayName": "% del gasto sin retorno",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "roas_industria",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q6_roas",
+                  "fields": [
+                    {
+                      "name": "industria",
+                      "expression": "`industria`"
+                    },
+                    {
+                      "name": "roas",
+                      "expression": "AVG(`roas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P6 · ROAS por industria vs. ROAS global",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "industria",
+                  "displayName": "Industria",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "roas"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "roas",
+                  "displayName": "ROAS",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "annotations": [
+                {
+                  "type": "horizontal-line",
+                  "encodings": {
+                    "y": {
+                      "dataValue": "0.8865",
+                      "dataType": "DOUBLE"
+                    },
+                    "label": {
+                      "value": "ROAS global (0,89)"
+                    }
+                  }
+                }
+              ],
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "top_quemadoras",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q7_campanas",
+                  "fields": [
+                    {
+                      "name": "campana",
+                      "expression": "`campana`"
+                    },
+                    {
+                      "name": "gasto",
+                      "expression": "SUM(`gasto_real_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P7 · Top 10 campañas que gastan sin convertir",
+                "showTitle": true
+              },
+              "encodings": {
+                "y": {
+                  "fieldName": "campana",
+                  "displayName": "Campaña",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "gasto"
+                      }
+                    }
+                  }
+                },
+                "x": {
+                  "fieldName": "gasto",
+                  "displayName": "Gasto sin conversión",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "gasto_quemado_canal",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q7_campanas",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    },
+                    {
+                      "name": "gasto",
+                      "expression": "SUM(`gasto_real_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P7 · Gasto sin retorno por canal",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "canal",
+                  "displayName": "Canal",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "gasto",
+                  "displayName": "Gasto sin retorno",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "paises_tasa",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q8_paises",
+                  "fields": [
+                    {
+                      "name": "pais",
+                      "expression": "`pais`"
+                    },
+                    {
+                      "name": "tasa",
+                      "expression": "AVG(`tasa_conversion_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "P8 · Top países por tasa de conversión (%)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "pais",
+                  "displayName": "País",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "tasa"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "tasa",
+                  "displayName": "Tasa de conversión (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "paises_cpa",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "q8_cpa_top",
+                  "fields": [
+                    {
+                      "name": "pais",
+                      "expression": "`pais`"
+                    },
+                    {
+                      "name": "avg(cpa_usd)",
+                      "expression": "AVG(`cpa_usd`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "AVG(`cpa_usd`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "P8 · CPA más barato por país (solo con conversiones)",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "pais",
+                  "displayName": "País",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure",
+                      "measure": {
+                        "fieldName": "avg(cpa_usd)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(cpa_usd)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "CPA",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tabla_paises",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "q8_paises",
+                  "fields": [
+                    {
+                      "name": "pais",
+                      "expression": "`pais`"
+                    },
+                    {
+                      "name": "conversiones",
+                      "expression": "`conversiones`"
+                    },
+                    {
+                      "name": "tasa_conversion_pct",
+                      "expression": "`tasa_conversion_pct`"
+                    },
+                    {
+                      "name": "cpa_usd",
+                      "expression": "`cpa_usd`"
+                    },
+                    {
+                      "name": "gasto_total_usd",
+                      "expression": "`gasto_total_usd`"
+                    },
+                    {
+                      "name": "ingresos_usd",
+                      "expression": "`ingresos_usd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "P8 · Detalle por país (umbral ≥ 500 impresiones)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "pais",
+                    "displayName": "País"
+                  },
+                  {
+                    "fieldName": "conversiones",
+                    "displayName": "Conversiones"
+                  },
+                  {
+                    "fieldName": "tasa_conversion_pct",
+                    "displayName": "Tasa conv. (%)"
+                  },
+                  {
+                    "fieldName": "cpa_usd",
+                    "displayName": "CPA (USD)"
+                  },
+                  {
+                    "fieldName": "gasto_total_usd",
+                    "displayName": "Gasto (USD)"
+                  },
+                  {
+                    "fieldName": "ingresos_usd",
+                    "displayName": "Ingresos (USD)"
+                  }
+                ]
+              },
+              "rowsPerPage": 10,
+              "displayRowNumbers": false,
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 14,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "filtros_globales",
+      "displayName": "Filtros",
+      "layout": [
+        {
+          "widget": {
+            "name": "canal_filtro",
+            "queries": [
+              {
+                "name": "canal_dom_q1",
+                "query": {
+                  "datasetName": "q1_presupuesto",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "canal_dom_q2",
+                "query": {
+                  "datasetName": "q2_campanas",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "canal_dom_q3",
+                "query": {
+                  "datasetName": "q3_ctr",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "canal_dom_q4",
+                "query": {
+                  "datasetName": "q4_cpa",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "canal_dom_q5",
+                "query": {
+                  "datasetName": "q5_embudo",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "canal_dom_q7",
+                "query": {
+                  "datasetName": "q7_campanas",
+                  "fields": [
+                    {
+                      "name": "canal",
+                      "expression": "`canal`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "title": "Canal",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "canal",
+                    "queryName": "canal_dom_q1"
+                  },
+                  {
+                    "fieldName": "canal",
+                    "queryName": "canal_dom_q2"
+                  },
+                  {
+                    "fieldName": "canal",
+                    "queryName": "canal_dom_q3"
+                  },
+                  {
+                    "fieldName": "canal",
+                    "queryName": "canal_dom_q4"
+                  },
+                  {
+                    "fieldName": "canal",
+                    "queryName": "canal_dom_q5"
+                  },
+                  {
+                    "fieldName": "canal",
+                    "queryName": "canal_dom_q7"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "industria_filtro",
+            "queries": [
+              {
+                "name": "ind_dom_q1",
+                "query": {
+                  "datasetName": "q1_presupuesto",
+                  "fields": [
+                    {
+                      "name": "industria",
+                      "expression": "`industria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ind_dom_q6",
+                "query": {
+                  "datasetName": "q6_roas",
+                  "fields": [
+                    {
+                      "name": "industria",
+                      "expression": "`industria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ind_dom_q7",
+                "query": {
+                  "datasetName": "q7_campanas",
+                  "fields": [
+                    {
+                      "name": "industria",
+                      "expression": "`industria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "title": "Industria",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "industria",
+                    "queryName": "ind_dom_q1"
+                  },
+                  {
+                    "fieldName": "industria",
+                    "queryName": "ind_dom_q6"
+                  },
+                  {
+                    "fieldName": "industria",
+                    "queryName": "ind_dom_q7"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "pais_filtro",
+            "queries": [
+              {
+                "name": "dashboards/01f1e80244e017d5bbf9ca88ab5e1c95/datasets/01f1e8024cb41f5c8c082da15b63f3af_pais",
+                "query": {
+                  "datasetName": "q8_paises",
+                  "fields": [
+                    {
+                      "name": "pais",
+                      "expression": "`pais`"
+                    },
+                    {
+                      "name": "pais_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e80244e017d5bbf9ca88ab5e1c95/datasets/01f1e8024cb41f5ca5ea5be075b4a283_pais",
+                "query": {
+                  "datasetName": "impresiones_diarias",
+                  "fields": [
+                    {
+                      "name": "pais",
+                      "expression": "`pais`"
+                    },
+                    {
+                      "name": "pais_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e80244e017d5bbf9ca88ab5e1c95/datasets/01f1e803a95117ed97ccd1bf6e7dcb70_pais",
+                "query": {
+                  "datasetName": "q8_cpa_top",
+                  "fields": [
+                    {
+                      "name": "pais",
+                      "expression": "`pais`"
+                    },
+                    {
+                      "name": "pais_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "País",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "pais",
+                    "queryName": "dashboards/01f1e80244e017d5bbf9ca88ab5e1c95/datasets/01f1e8024cb41f5c8c082da15b63f3af_pais"
+                  },
+                  {
+                    "fieldName": "pais",
+                    "queryName": "dashboards/01f1e80244e017d5bbf9ca88ab5e1c95/datasets/01f1e8024cb41f5ca5ea5be075b4a283_pais"
+                  },
+                  {
+                    "fieldName": "pais",
+                    "queryName": "dashboards/01f1e80244e017d5bbf9ca88ab5e1c95/datasets/01f1e803a95117ed97ccd1bf6e7dcb70_pais"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#EBEBEB",
+        "dark": "#1B1F24"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FCFCFD",
+        "dark": "#22272E"
+      },
+      "widgetBorderColor": {
+        "light": "#E8E8EC",
+        "dark": "#30363D"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#4DA3E8"
+      },
+      "visualizationColors": [
+        "#15AFDD",
+        "#2375A8",
+        "#52A870",
+        "#C85070",
+        "#C89930"
+      ],
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "widgetMargin": 4,
+      "widgetCornerRadius": 8,
+      "widgetShadow": 10,
+      "fontSettings": {
+        "base": {
+          "fontFamily": "Inter",
+          "fontColor": {
+            "light": "#08141A",
+            "dark": "#EBEBEB"
+          }
+        }
+      },
+      "gridLineColor": {
+        "light": "#E1E1E5",
+        "dark": "#33363D"
+      }
+    },
+    "applyModeEnabled": false
+  },
+  "bookmarks": [
+    {
+      "name": "444471ef",
+      "displayName": "Solo Search",
+      "widgetSelections": [
+        {
+          "pageName": "filtros_globales",
+          "widgetName": "canal_filtro",
+          "selectionJson": "{\"kind\":\"values\",\"dataType\":\"string\",\"values\":[\"Search\"]}"
+        },
+        {
+          "pageName": "filtros_globales",
+          "widgetName": "industria_filtro",
+          "selectionJson": "{\"kind\":\"operator\",\"operator\":\"and\",\"args\":[]}"
+        },
+        {
+          "pageName": "filtros_globales",
+          "widgetName": "pais_filtro",
+          "selectionJson": "{\"kind\":\"operator\",\"operator\":\"and\",\"args\":[]}"
+        }
+      ]
+    },
+    {
+      "name": "e75b9bcf",
+      "displayName": "Gaming (industria top)",
+      "widgetSelections": [
+        {
+          "pageName": "filtros_globales",
+          "widgetName": "canal_filtro",
+          "selectionJson": "{\"kind\":\"operator\",\"operator\":\"and\",\"args\":[]}"
+        },
+        {
+          "pageName": "filtros_globales",
+          "widgetName": "industria_filtro",
+          "selectionJson": "{\"kind\":\"values\",\"dataType\":\"string\",\"values\":[\"Gaming\"]}"
+        },
+        {
+          "pageName": "filtros_globales",
+          "widgetName": "pais_filtro",
+          "selectionJson": "{\"kind\":\"operator\",\"operator\":\"and\",\"args\":[]}"
+        }
+      ]
+    }
+  ]
+}

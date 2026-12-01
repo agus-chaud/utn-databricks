@@ -1,0 +1,10 @@
+bundle:
+  name: tp-integrador
+
+include:
+  - resources/*.yml
+
+# Raíz de bundle creada para permitir `databricks bundle generate job`
+# (exporta el job tp-integrador-pipeline como YAML en resources/ y las notebooks en src/).
+# No es necesaria para que el job corra: el schedule vive en el job de Databricks.
+# Con el include, este bundle además podría re-desplegar el job con `bundle deploy`.
