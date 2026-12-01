@@ -1,98 +1,109 @@
-# TP Integrador — Pipeline de datos publicitarios (AdTech)
+# AdTech Data Pipeline on Databricks
 
-## Por qué estas tablas
+**Pipeline diario en Databricks que lleva 165.000 impresiones publicitarias de datos crudos a métricas de negocio, valida su calidad con 12 checks automáticos y responde 8 preguntas de negocio en un dashboard interactivo.**
 
-El dominio elegido es **publicidad digital (AdTech)**. Se usaron las **6 tablas** del dataset porque juntas forman el **embudo publicitario completo** :
+`Databricks` · `PySpark` · `SQL` · `Delta Lake` · `Unity Catalog` · `Lakeflow Jobs` · `AI/BI Dashboards` · `Databricks Asset Bundles`
 
-* **3 dimensiones**: `advertisers` (quiénes invierten) → `campaigns` (cuánto y dónde) → `ads` (qué creatividad)
-* **3 eventos (hechos)**: `impressions` (se mostró) → `clicks` (se hizo clic) → `conversions` (se vendió)
+<!-- TODO: agregar captura del dashboard -->
+<!-- ![Dashboard](docs/dashboard.png) -->
 
-Cada tabla se une con la anterior por una clave natural (`advertiser_id`, `campaign_id`, `ad_id`, `impression_id`, `click_id`), para poder responder **cualquier pregunta de negocio.**.
+## Hallazgos clave
 
-## Qué preguntas de negocio se responden 
+- **El 92% del gasto se fue en campañas que no generaron ninguna venta** (1.895 campañas, $6.240 sin retorno).
+- **ROAS global de 0,88:** por cada dólar invertido vuelven 88 centavos.
+- **El pipeline es coherente con el diseño de los datos:** CTR medido 1,99% (esperado ≈ 2%) y CVR 8,04% (esperado ≈ 8%).
 
-| # | Pregunta | Notebook | Tabla gold |
-|---|---|---|---|
-| 1 | ¿Qué industria concentra más presupuesto y en qué canal? | 05 | `q1_presupuesto_por_industria_canal` |
-| 2 | ¿Qué % del presupuesto ya gastó cada campaña? | 05 | `q2_presupuesto_usado_por_campana` |
-| 3 | ¿Qué canal tiene mejor CTR? | 05 | `q3_ctr_por_canal` |
-| 4 | ¿Cuánto cuesta cada conversión (CPA)? | 05 | `q4_cpa_por_canal` |
-| 5 | ¿Dónde se pierde más gente en el embudo? | 05 | `q5_embudo_por_canal` |
-| 6 | ¿Qué industrias recuperan más por dólar invertido (ROAS)? | 06 | `q6_roas_por_industria` |
-| 7 | ¿Qué campañas gastan sin convertir? | 06 | `q7_campanas_sin_conversiones` |
-| 8 | ¿Qué países convierten mejor y dónde sale más barato? | 06 | `q8_paises_mejor_conversion` |
+## Qué hace
 
-## Arquitectura medallion y orden de ejecución
-
-```
-create-catalog-schema → catálogo dev + schemas + TODAS las tablas, UNA sola vez:
-        │               bronze (vacías) · silver y gold (esquema FIJO, contrato de la capa)
-        ▼
-00_ads_data_generator (genera JSONL)     [referenciado con %run]
-        │
-        ▼
-02_ingesta_bronze_ads   →  schema dev.bronze_ads   (datos crudos tal cual llegan)
-        │
-        ▼
-03_silver_dimensiones   →  schema dev.silver_ads   (dimensiones limpias y deduplicadas)
-04_silver_eventos        →  schema dev.silver_ads   (eventos limpios, con event_key)
-        │
-        ▼
-05_gold_preguntas_1_5   →  schema dev.gold_ads     (tabla puente + Q1-Q5 + gráficos)
-06_gold_preguntas_6_8    →  schema dev.gold_ads     (Q6-Q8 + gráficos)
-07_controles             →  12 checks de calidad de datos: si uno falla, el run queda FAILED
-        │  automatizado por el job Lakeflow tp-integrador-pipeline:
-        ▼  cadena 02→07, schedule diario 06:00 UTC (cron 0 0 6 * * ?)
-AdTech TP Integrador.lvdash.json → dashboard AI/BI publicado (consume gold, solo SELECTs)
+```mermaid
+flowchart LR
+    G[Generador<br/>JSONL diario] --> B[Bronze<br/>datos crudos<br/>COPY INTO]
+    B --> S[Silver<br/>limpio y deduplicado<br/>MERGE]
+    S --> Au[Gold<br/>8 preguntas de negocio<br/>INSERT OVERWRITE]
+    Au --> Q{07 Controles<br/>12 checks}
+    Q -->|todos pasan| D[Dashboard AI/BI]
+    Q -->|alguno falla| F[Job FAILED]
 ```
 
-**Naming de schemas:** `dev.bronze_ads` / `dev.silver_ads` / `dev.gold_ads` — capa (bronze/silver/gold) + dominio (`ads`). Cada capa sube el nivel de calidad: bronze = fidelidad al origen; silver = limpio, único y tipado; gold = agregados que responden negocio.
+- **Automatizado:** un job Lakeflow corre la cadena completa todos los días a las 06:00 UTC y procesa el día anterior.
+- **La calidad corta el pipeline:** si uno de los 12 checks falla, el job falla. Un run en verde prueba que los datos están bien, no solo que el código corrió.
+- **Idempotente:** cualquier notebook se puede re-ejecutar sin duplicar datos.
+- **Esquema fijo en silver y gold:** el contrato de columnas se define una sola vez; el pipeline nunca ejecuta DDL.
 
-**Cómo correr de cero:** 1) `create-catalog-schema` UNA vez (crea catálogo, schemas y todas las tablas: bronze vacías, silver/gold con esquema fijo); 2) ejecutar el pipeline EN ORDEN (02 → 03 → 04 → 05 → 06 → 07 controles de calidad). Todas son **idempotentes**: se pueden re-ejecutar sin duplicar datos (ver la sección de idempotencia). Ninguna notebook del pipeline ejecuta DDL. 3) O dejar que el job `tp-integrador-pipeline` lo haga: corre la cadena completa todos los días a las 06:00 UTC y procesa el día anterior (widgets de 02 vacíos). Su configuración está exportada como YAML en `resources/tp_integrador_pipeline.job.yml` (más `databricks.yml` y `src/` en la carpeta del TP).
+## Preguntas de negocio que responde
 
-## Decisiones de diseño (el porqué, sin leer código)
+| # | Pregunta | Tabla gold |
+|---|---|---|
+| 1 | ¿Qué industria concentra más presupuesto y en qué canal? | `q1_presupuesto_por_industria_canal` |
+| 2 | ¿Qué % del presupuesto ya gastó cada campaña? | `q2_presupuesto_usado_por_campana` |
+| 3 | ¿Qué canal tiene mejor CTR? | `q3_ctr_por_canal` |
+| 4 | ¿Cuánto cuesta cada conversión (CPA)? | `q4_cpa_por_canal` |
+| 5 | ¿Dónde se pierde más gente en el embudo? | `q5_embudo_por_canal` |
+| 6 | ¿Qué industrias recuperan más por dólar invertido (ROAS)? | `q6_roas_por_industria` |
+| 7 | ¿Qué campañas gastan sin convertir? | `q7_campanas_sin_conversiones` |
+| 8 | ¿Qué países convierten mejor y dónde sale más barato? | `q8_paises_mejor_conversion` |
 
-1. **`event_key = xxhash64(campos)` (silver eventos).** Los ids de eventos NO son únicos: el generador reinicia el contador en cada archivo, y entre octubre y noviembre hay ids repetidos con datos distintos. Si se deduplicara por `id` se perderían 10.000 eventos (probado en la Verificación 3 de 04). La huella digital de todos los campos resuelve deduplicar repeticiones exactas sin pisar eventos distintos.
+## Cómo correrlo
 
-2. **Tabla puente `clicks_atribuidos` + `conversions_atribuidas` (gold).** Como los ids se repiten, un clic puede apuntar a varias impresiones "con ese id". La regla de atribución (una sola vez, en un solo lugar): la impresión válida más cercana en el tiempo, prefiriendo la anterior al clic. Todas las preguntas gold joinean contra la puente para no duplicar logica.
+1. Ejecutar `create-catalog-schema` **una sola vez**: crea el catálogo `dev`, los schemas y todas las tablas.
+2. Ejecutar el pipeline en orden: `02 → 03 → 04 → 05 → 06 → 07`, o dejar que lo haga el job `tp-integrador-pipeline`.
+3. El job está exportado como código en `resources/tp_integrador_pipeline.job.yml` (con `databricks.yml` y `src/`), así que se puede re-desplegar con `databricks bundle deploy`.
 
-3. **Valores $0 → NULL (budget, cost_usd).** Un presupuesto o costo de $0 no es un hecho real sino un un dato faltante . Se transforman a NULL para no falsear promedios pero tampoco tener que borrar filas.
+## Estructura
 
-4. **Clics huérfanos excluidos; conversiones validadas en cascada.** 16 clics apuntan a una impresión inexistente: sin impresión no hay embudo. Las conversiones se validan contra silver.clicks, no bronze.
+| Archivo | Qué hace | Capa |
+|---|---|---|
+| `create-catalog-schema` | Catálogo, schemas y tablas (DDL, una sola vez) | — |
+| `00_ads_data_generator` | Genera los datos sintéticos (JSONL) | — |
+| `02_ingesta_bronze_ads` | Ingesta incremental de archivos crudos | `dev.bronze_ads` |
+| `03_silver_dimensiones` | Limpia y deduplica advertisers, campaigns y ads | `dev.silver_ads` |
+| `04_silver_eventos` | Limpia impressions, clicks y conversions | `dev.silver_ads` |
+| `05_gold_preguntas_1_5` | Tabla de atribución + preguntas 1 a 5 | `dev.gold_ads` |
+| `06_gold_preguntas_6_8` | Preguntas 6 a 8 | `dev.gold_ads` |
+| `07_controles` | 12 checks de calidad; si uno falla, el run falla | `dev.gold_ads` |
+| `Campañas AdTech.lvdash.json` | Dashboard AI/BI (solo SELECTs sobre gold) | — |
 
-5. **MERGE en silver, INSERT OVERWRITE en gold (tablas pre-creadas).** Silver hace upsert (inserta lo nuevo, actualiza lo existente). Gold recalcula desde silver cada vez: es full reload, barato para agregados y siempre consistente.
+<details>
+<summary><strong>Detalles técnicos: decisiones de diseño</strong></summary>
 
-6. **COPY INTO en bronze = incremental.** Registra qué archivos ya cargó y los salta en corridas siguientes.
+### El dominio
 
-7. **DDL separado del pipeline: esquema FIJO en silver y gold.** Silver y gold son capas estandarizadas de consumo (analistas y científicos hacen SELECT sobre ellas): su contrato de columnas y tipos se define de antemano, en un solo lugar (`create-catalog-schema`), y no surge dinámicamente en cada corrida. Las notebooks del pipeline solo escriben datos — MERGE en silver, INSERT OVERWRITE en gold — y nunca ejecutan DDL. Un esquema que mutara solo rompería los flujos de trabajo de los consumidores; con esquema fijo, una query que deje de producir una columna del contrato FALLA en vez de mutar la tabla silenciosamente.
+Se usaron las 6 tablas del dataset porque juntas forman el embudo publicitario completo:
 
-8. **Calidad de datos como parte del pipeline (07_controles).** La calidad no es algo que alguien revisa a mano después: es un **ejecutable** que corre como última tarea del job. 12 checks (freshness del día anterior, unicidad de event_key, integridad referencial en cascada, consistencia de gasto silver vs gold, rangos de negocio) que dejan log auditable en `control_calidad` y **rompen la corrida** (raise → run FAILED) si alguno falla. Un job verde así prueba que los datos están bien, no solo que el código corrió.
+- **3 dimensiones:** `advertisers` (quiénes invierten) → `campaigns` (cuánto y dónde) → `ads` (qué creatividad).
+- **3 eventos:** `impressions` (se mostró) → `clicks` (se hizo clic) → `conversions` (se vendió).
 
-## Idempotencia, incrementalidad y control de ejecuciones
+Cada tabla se une con la anterior por una clave natural (`advertiser_id`, `campaign_id`, `ad_id`, `impression_id`, `click_id`).
 
-* **Bronze (02):** incremental por archivo (COPY INTO).
-* **Silver (03, 04):** MERGE upsert — re-ejecutar actualiza, no duplica.
-* **Gold (05, 06):** INSERT OVERWRITE sobre tablas pre-creadas con esquema fijo — re-ejecutar recalcula lo mismo.
-* **Control de ejecución:** cada notebook registra su corrida en `dev.gold_ads.control_ejecuciones` (notebook, timestamp, volúmenes). Es append-only a propósito: es el historial de corridas, y evidencia que ninguna re-ejecución duplicó datos.
-* **Automatización (job Lakeflow):** `tp-integrador-pipeline` encadena 02→07 — la última tarea, `07_controles`, ejecuta los checks de calidad y rompe el run si alguno falla — y corre diario a las 06:00 UTC; cada corrida agrega el día anterior sin duplicar nada (MERGE en silver, INSERT OVERWRITE en gold). Primera corrida de prueba: 2026-12-01, SUCCESS en las 5 tareas (~4 min); 07_controles verificada aparte: 12/12 checks PASS.
+### Decisiones
 
-## Reglas de limpieza — dónde verlas
+1. **`event_key = xxhash64(campos)` en silver eventos.** Los ids de eventos no son únicos: el generador reinicia el contador en cada archivo, y entre octubre y noviembre hay ids repetidos con datos distintos. Deduplicar por `id` perdería 10.000 eventos (probado en la Verificación 3 de `04`). La huella de todos los campos elimina las repeticiones exactas sin pisar eventos distintos.
+2. **Tablas puente `clicks_atribuidos` y `conversions_atribuidas` en gold.** Como los ids se repiten, un clic puede apuntar a varias impresiones con ese id. La regla de atribución vive en un solo lugar: la impresión válida más cercana en el tiempo, prefiriendo la anterior al clic. Todas las preguntas gold usan la puente.
+3. **Valores $0 → NULL (`budget`, `cost_usd`).** Un presupuesto o costo de $0 es un dato faltante, no un hecho real. Pasarlo a NULL evita falsear promedios sin borrar filas.
+4. **Clics huérfanos excluidos; conversiones validadas en cascada.** 16 clics apuntan a una impresión inexistente: sin impresión no hay embudo. Las conversiones se validan contra `silver.clicks`, no contra bronze.
+5. **MERGE en silver, INSERT OVERWRITE en gold.** Silver hace upsert. Gold recalcula desde silver en cada corrida: es barato para agregados y siempre consistente.
+6. **COPY INTO en bronze.** Registra qué archivos ya cargó y los saltea en las corridas siguientes.
+7. **DDL separado del pipeline.** Silver y gold son capas de consumo: su contrato de columnas y tipos se define en un solo lugar (`create-catalog-schema`). Si una query deja de producir una columna del contrato, falla en vez de cambiar la tabla en silencio.
+8. **Calidad como parte del pipeline.** `07_controles` corre como última tarea del job: freshness del día anterior, unicidad de `event_key`, integridad referencial en cascada, consistencia de gasto silver vs gold y rangos de negocio. Deja un log auditable en `control_calidad` y rompe la corrida si algo falla.
 
-El resumen consolidado (tabla/columna → regla → justificación) está al inicio de `03_silver_dimensiones`, y cada celda de transformación documenta sus reglas con el porqué. Las verificaciones de que cada regla se cumplió están al final de 03 y 04.
+### Idempotencia y control de ejecuciones
 
-## Datasets
+- **Bronze:** incremental por archivo (COPY INTO).
+- **Silver:** MERGE upsert; re-ejecutar actualiza, no duplica.
+- **Gold:** INSERT OVERWRITE sobre tablas con esquema fijo.
+- **Historial:** cada notebook registra su corrida en `dev.gold_ads.control_ejecuciones` (append-only).
+- **Primera corrida del job:** 2026-12-01, SUCCESS en las 5 tareas (~4 min); 12/12 checks PASS.
 
-* Datos sintéticos generados con Faker: **30 días** (2026-10-01 a 2026-10-30) + 2 días de noviembre aislados + **1 día nuevo por corrida del job** (automatizado desde 2026-12-01): al 2026-12-01 son 165.000 impresiones · 3.283 clics · 264 conversiones, y suma un día por corrida.
-* Diseño del generador: CTR ≈ 2%, CVR clic→conversión ≈ 8%. El gold midio CTR global 1,99% y CVR 8,04%. el pipeline es coherente .
+### Reglas de limpieza
 
-## Dashboard interactivo (AI/BI)
+El resumen (tabla/columna → regla → justificación) está al inicio de `03_silver_dimensiones`. Las verificaciones de cada regla están al final de `03` y `04`.
 
-El dashboard **AdTech TP Integrador** consume las tablas gold de los notebooks 05 y 06 **solo con SELECTs**: no recalcula ninguna métrica, todo número sale de `dev.gold_ads` (y de `dev.silver_ads.impressions` para la serie diaria).
+### Datos
 
-* **Link:** https://dbc-059b48d5-e7d1.cloud.databricks.com/dashboardsv3/01f1e80244e017d5bbf9ca88ab5e1c95/published?o=7474649384340028&f_filtros_globales%7Ecanal_filtro=_all_&f_filtros_globales%7Epais_filtro=_all_
+Datos sintéticos generados con Faker: 30 días de octubre 2026 + 2 días de noviembre + 1 día nuevo por cada corrida del job. Al 2026-12-01: 165.000 impresiones · 3.283 clics · 264 conversiones.
 
-* **Página "Preguntas 1 a 5":** fila de KPIs globales (gasto $6.778,82 · ingresos $5.975,36 · CTR 1,99% · CVR 8,04% · ROAS 0,88 — al 2026-12-01; con el job diario corriendo se actualizan solos), P1 presupuesto por industria apilado por canal, P2 top 10 campañas por % gastado, P3 CTR por canal con línea de referencia global (1,99%), P4 CPA por canal con línea global ($25,68), P5 embudo por canal (barras agrupadas: impresión→clic vs clic→conversión) y serie diaria de impresiones de octubre.
-* **Página "Preguntas 6 a 8":** counters de Q7 (1.895 campañas sin conversiones · $6.240,66 · 92,1% del gasto — al 2026-12-01), P6 ROAS por industria con línea de ROAS global (0,88), P7 top quemadoras y gasto sin retorno por canal, P8 top países por tasa de conversión, CPA más barato (top 10) y tabla de detalle de 195 países.
-* **Filtros globales** multi-select: canal, industria y país. **Bookmarks** predefinidos "Solo Search" y "Gaming (industria top)" para la demo.
+### Dashboard
 
- los KPIs globales no responden a los filtros porque las impresiones no tienen canal ni industria.
+Dos páginas (preguntas 1–5 y 6–8) con KPIs globales, filtros por canal, industria y país, y bookmarks para la demo. Consume solo tablas gold con SELECTs: no recalcula ninguna métrica. Los KPIs globales no responden a los filtros porque las impresiones no tienen canal ni industria.
+
+</details>
